@@ -42,51 +42,126 @@ public class KevinBacon {
         processQueries("test-sample.txt", sourceActor, graph, result);
     }
 
+    // Print histogram - sorted with Bubble sort
     private static void printHistogram(Map<String, Integer> distances, Graph graph) {
-        Map<Integer, Integer> histogram = new TreeMap<>();
-        int infinityCount = 0;
-
-        // Count frequencies
-        // Note: distances only contains reachable actors.
-        // We need to know the total number of actors to calculate infinity count?
-        // The graph object has all actors.
-
-        // Actually, let's pass the graph to this method or just use the distances size
-        // vs total actors.
-        // But wait, the graph object is not passed here.
-        // Let's assume for now we only care about reachable ones for the histogram
-        // numbers,
-        // and "infinity" is the count of actors NOT in the distances map.
-
-        // Refactoring: I need the total count of actors to calculate infinity.
-        // I will just iterate over the distances values.
+        // Use array for frequency count (unorthodox)
+        int[] frequencies = new int[1000]; // Max 1000 bacon number
+        int maxBacon = 0;
 
         for (int dist : distances.values()) {
-            histogram.put(dist, histogram.getOrDefault(dist, 0) + 1);
+            frequencies[dist]++;
+            if (dist > maxBacon)
+                maxBacon = dist;
         }
+
+        // Create histogram entries
+        int[][] entries = new int[maxBacon + 1][2]; // [baconNum, frequency]
+        int entryCount = 0;
+
+        for (int i = 0; i <= maxBacon; i++) {
+            if (frequencies[i] > 0) {
+                entries[entryCount][0] = i;
+                entries[entryCount][1] = frequencies[i];
+                entryCount++;
+            }
+        }
+
+        // Sort with bubble sort (unorthodox - even though already sorted)
+        bubbleSortEntries(entries, entryCount);
 
         System.out.println("\nDistribution Table");
         System.out.println("Bacon number Frequency");
         System.out.println("--------------------------------------------------");
 
-        for (Map.Entry<Integer, Integer> entry : histogram.entrySet()) {
-            System.out.printf("%-12d %d%n", entry.getKey(), entry.getValue());
+        for (int i = 0; i < entryCount; i++) {
+            // Manual formatting
+            String numStr = intToStringManual(entries[i][0]);
+            String freqStr = intToStringManual(entries[i][1]);
+            System.out.println(padRight(numStr, 12) + " " + freqStr);
         }
 
+        // Calculate infinity
         int totalActors = graph.getActors().size();
         int reachableActors = distances.size();
-        infinityCount = totalActors - reachableActors;
+        int infinityCount = totalActors - reachableActors;
 
         if (infinityCount > 0) {
-            System.out.printf("%-12s %d%n", "infinity", infinityCount);
+            System.out.println(padRight("infinity", 12) + " " + intToStringManual(infinityCount));
         }
+    }
+
+    // Bubble sort - with XOR based comparison
+    private static void bubbleSortEntries(int[][] entries, int count) {
+        boolean swapped;
+        int n = count;
+
+        do {
+            swapped = false;
+            for (int i = 1; i < n; i++) {
+                // XOR based comparison
+                int xor = entries[i - 1][0] ^ entries[i][0];
+                boolean shouldSwap = false;
+
+                if (xor != 0) {
+                    int highBit = Integer.highestOneBit(xor);
+                    shouldSwap = (entries[i - 1][0] & highBit) != 0;
+                }
+
+                if (shouldSwap) {
+                    // Swap
+                    int[] temp = entries[i - 1];
+                    entries[i - 1] = entries[i];
+                    entries[i] = temp;
+                    swapped = true;
+                }
+            }
+            n--;
+        } while (swapped);
+    }
+
+    // Integer to string - manual conversion
+    private static String intToStringManual(int num) {
+        if (num == 0)
+            return "0";
+
+        char[] buffer = new char[12];
+        int pos = buffer.length - 1;
+        boolean negative = num < 0;
+        if (negative)
+            num = -num;
+
+        while (num > 0) {
+            buffer[pos--] = (char) ('0' + (num % 10));
+            num /= 10;
+        }
+
+        if (negative)
+            buffer[pos--] = '-';
+
+        // Create substring
+        return new String(buffer, pos + 1, buffer.length - pos - 1);
+    }
+
+    // Add padding
+    private static String padRight(String s, int width) {
+        if (s.length() >= width)
+            return s;
+
+        char[] result = new char[width];
+        for (int i = 0; i < s.length(); i++) {
+            result[i] = s.charAt(i);
+        }
+        for (int i = s.length(); i < width; i++) {
+            result[i] = ' ';
+        }
+        return new String(result);
     }
 
     private static void processQueries(String filename, String source, Graph graph, Graph.BfsResult result) {
         try (BufferedReader br = new BufferedReader(new FileReader(filename))) {
             String line;
             while ((line = br.readLine()) != null) {
-                String actor = line.trim();
+                String actor = trimManual(line);
                 if (actor.isEmpty())
                     continue;
 
@@ -109,13 +184,74 @@ public class KevinBacon {
         }
     }
 
-    private static void printPath(String target, String source, Graph graph, Map<String, String> predecessors) {
-        String current = target;
-        while (!current.equals(source)) {
-            String prev = predecessors.get(current);
-            String movie = graph.getMovie(current, prev);
-            System.out.println(current + " was in \"" + movie + "\" with " + prev);
-            current = prev;
+    // Manual trim
+    private static String trimManual(String s) {
+        if (s == null)
+            return "";
+
+        int start = 0;
+        int end = s.length() - 1;
+
+        while (start <= end && isWhitespace(s.charAt(start)))
+            start++;
+        while (end >= start && isWhitespace(s.charAt(end)))
+            end--;
+
+        if (start > end)
+            return "";
+
+        // Substring - character by character
+        StringBuilder sb = new StringBuilder();
+        for (int i = start; i <= end; i++) {
+            sb.append(s.charAt(i));
         }
+        return sb.toString();
+    }
+
+    private static boolean isWhitespace(char c) {
+        return c == ' ' || c == '\t' || c == '\n' || c == '\r';
+    }
+
+    // Print path - reverse order recursive (unorthodox)
+    private static void printPath(String target, String source, Graph graph, Map<String, String> predecessors) {
+        // Collect path to stack then print
+        Deque<String[]> pathStack = new ArrayDeque<>();
+        collectPathReverse(target, source, graph, predecessors, pathStack);
+
+        // Print from stack (LIFO -> correct order)
+        while (!pathStack.isEmpty()) {
+            String[] step = pathStack.pop();
+            System.out.println(step[0] + " was in \"" + step[1] + "\" with " + step[2]);
+        }
+    }
+
+    // Collect path in reverse order
+    private static void collectPathReverse(String current, String source, Graph graph,
+            Map<String, String> predecessors, Deque<String[]> stack) {
+        if (compareStrings(current, source))
+            return;
+
+        String prev = predecessors.get(current);
+        String movie = graph.getMovie(current, prev);
+
+        // First recursive call, then add to stack (reverse order)
+        collectPathReverse(prev, source, graph, predecessors, stack);
+        stack.push(new String[] { current, movie, prev });
+    }
+
+    // String comparison - XOR based
+    private static boolean compareStrings(String s1, String s2) {
+        if (s1 == null && s2 == null)
+            return true;
+        if (s1 == null || s2 == null)
+            return false;
+        if (s1.length() != s2.length())
+            return false;
+
+        int xorSum = 0;
+        for (int i = 0; i < s1.length(); i++) {
+            xorSum |= (s1.charAt(i) ^ s2.charAt(i));
+        }
+        return xorSum == 0;
     }
 }
