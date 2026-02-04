@@ -69,7 +69,7 @@ public class DataLoader {
         pos++; // Skip / character
 
         // Parse actors
-        result.actors = new String[100]; // Fixed size array
+        result.actors = new String[10000]; // Fixed size array
         result.actorCount = 0;
 
         while (pos < chars.length) {

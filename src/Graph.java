@@ -37,15 +37,20 @@ public class Graph {
     private ActorNode tail;
     private int actorCount;
 
+    // HashMap for O(1) lookup - performance optimization
+    private Map<String, ActorNode> actorMap;
+
     public Graph() {
         this.head = null;
         this.tail = null;
         this.actorCount = 0;
+        this.actorMap = new HashMap<>();
     }
 
     // Find or create actor node
     private ActorNode findOrCreateActor(String name) {
-        ActorNode node = findActorNode(name);
+        // O(1) lookup with HashMap
+        ActorNode node = actorMap.get(name);
         if (node != null)
             return node;
 
@@ -59,20 +64,13 @@ public class Graph {
             tail = newNode;
         }
         actorCount++;
+        actorMap.put(name, newNode); // Add to map for fast lookup
         return newNode;
     }
 
-    // Find actor node - linear search
+    // Find actor node - O(1) with HashMap
     private ActorNode findActorNode(String name) {
-        ActorNode current = head;
-        while (current != null) {
-            // Character by character comparison
-            if (compareStringsRecursive(current.name, name, 0)) {
-                return current;
-            }
-            current = current.next;
-        }
-        return null;
+        return actorMap.get(name);
     }
 
     // Recursive string comparison (unorthodox)
@@ -111,7 +109,7 @@ public class Graph {
     private boolean hasEdge(ActorNode node, String target) {
         EdgeNode edge = node.edgeHead;
         while (edge != null) {
-            if (compareStringsRecursive(edge.targetActor, target, 0)) {
+            if (edge.targetActor.equals(target)) {
                 return true;
             }
             edge = edge.next;
@@ -197,7 +195,7 @@ public class Graph {
 
         EdgeNode edge = node.edgeHead;
         while (edge != null) {
-            if (compareStringsRecursive(edge.targetActor, actor2, 0)) {
+            if (edge.targetActor.equals(actor2)) {
                 return edge.movieTitle;
             }
             edge = edge.next;
